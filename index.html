@@ -80,10 +80,15 @@
                 : window.aetherLoadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.7/dist/umd/supabase.js');
         };
         window.aetherProxyEngineReady = function () {
-            return Promise.all([
-                window.aetherLoadScript('vendor/scramjet.all.js'),
-                import('./vendor/bare-mux.mjs').then(m => { window.BareMux = m; return m; })
-            ]);
+            // Scramjet v2 ships as classic scripts: core, controller, plugins,
+            // then the transport. aetherLoadScript caches each one.
+            const base = location.pathname.replace(/[^/]*$/, '');
+            return (async () => {
+                await window.aetherLoadScript(base + 'vendor/scramjet/scramjet.js');
+                await window.aetherLoadScript(base + 'vendor/scramjet/controller.api.js');
+                await window.aetherLoadScript(base + 'vendor/scramjet/scramjet-utils.js');
+                await window.aetherLoadScript(base + 'vendor/scramjet/epoxy-client.js');
+            })();
         };
     </script>
     <link rel="icon" type="image/png" href="assets/favicon.png">
@@ -2151,8 +2156,9 @@
         }
         @keyframes spin { to { transform: rotate(360deg); } }
         #proxy-app {
+          position: relative;
           display: flex;
-          flex: 1;
+          flex-direction: column;
           width: 100%;
           height: 100%;
           overflow: hidden;
@@ -2215,6 +2221,32 @@
         }
         .worker-browser-bar button:hover { border-color: var(--accent); color: var(--accent); }
         .worker-browser-frame { flex: 1; width: 100%; border: 0; background: #09090b; }
+        /* ── CLIENT-SIDE SPONSOR BREAK ── */
+        .sponsor-gate {
+            position: absolute; inset: 0; z-index: 6; display: flex;
+            align-items: center; justify-content: center; padding: 18px;
+            background: var(--bg);
+            background-image: radial-gradient(900px 420px at 50% -10%, rgba(255,255,255,0.07), transparent 70%);
+        }
+        .sponsor-gate-card {
+            width: 100%; max-width: 390px; padding: 14px;
+            background: var(--card-bg); border: 1px solid var(--border);
+            border-radius: 18px; box-shadow: 0 24px 60px -30px rgba(0,0,0,0.9);
+            backdrop-filter: blur(10px);
+        }
+        .sponsor-gate-brand { display: flex; align-items: center; gap: 9px; font-size: 0.62rem; letter-spacing: 2px; font-weight: bold; margin: 0 4px 12px; }
+        .sponsor-gate-brand span { margin-left: auto; color: var(--text-dim); border: 1px solid var(--border); border-radius: 999px; padding: 3px 8px; font-size: 0.55rem; }
+        .sponsor-gate-label { font-size: 0.55rem; letter-spacing: 2px; text-transform: uppercase; color: var(--text-dim); padding: 2px 4px 8px; }
+        .sponsor-gate-ad { width: 100%; height: 250px; border-radius: 12px; overflow: hidden; background: #e9e9ef; border: 1px solid var(--border); }
+        .sponsor-gate-ad iframe { width: 100%; height: 100%; border: 0; display: block; }
+        .sponsor-gate-progress { height: 3px; border-radius: 999px; background: rgba(255,255,255,0.08); margin: 14px 4px 10px; overflow: hidden; }
+        .sponsor-gate-progress span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width .12s linear; }
+        .sponsor-gate-wait { margin: 0 4px 12px; font-size: 0.72rem; color: var(--text-dim); min-height: 17px; }
+        .sponsor-gate-card button { width: 100%; border: 0; border-radius: 12px; padding: 13px 16px; font: inherit; font-size: 0.78rem; font-weight: bold; background: rgba(255,255,255,0.08); color: var(--text-dim); cursor: not-allowed; }
+        .sponsor-gate-card button.ready { background: var(--accent); color: var(--bg); cursor: pointer; }
+        .sponsor-gate-note { margin: 12px 4px 2px; font-size: 0.62rem; line-height: 1.5; color: var(--text-dim); opacity: 0.6; text-align: center; }
+        @media (max-height: 520px) { .sponsor-gate-ad { height: 190px; } }
+
         /* ── IN-SITE PROXY CHROME ── */
         /* Tabs, address bar and controls are the site's own; only the proxied
            documents are loaded from the worker. */
@@ -3848,7 +3880,7 @@
 <!-- NORTHSTAR GATE:END -->
 
 
-    <a class="site-version" id="siteVersion" href="https://github.com/immcrab/specter/commits/main" target="_blank" rel="noopener" title="Site version">v1.1.21</a>
+    <a class="site-version" id="siteVersion" href="https://github.com/immcrab/specter/commits/main" target="_blank" rel="noopener" title="Site version">v1.1.22</a>
 
     <aside class="sidebar" id="main-sidebar">
         <div class="logo-box" onclick="nav('home')" title="Home" style="cursor:pointer;" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();nav('home');}">◈</div>
@@ -4509,7 +4541,7 @@
                             <a class="build-action" href="https://github.com/immcrab/specter" target="_blank" rel="noopener">Open on GitHub</a>
                             <a class="build-action" href="specter.html" download>Single-file HTML</a>
                         </div>
-                        <p class="build-copy">Want one file to double-click? <a href="specter.html" download><strong>Download <code>specter.html</code></strong></a> — the launcher, games library, AI, tools and settings are all inlined into a single document that runs straight from your computer. The proxy tab still needs the hosted folder, because it depends on <code>sw.js</code> and <code>bareworker.js</code>.</p>
+                        <p class="build-copy">Want one file to double-click? <a href="specter.html" download><strong>Download <code>specter.html</code></strong></a> — the launcher, games library, AI, tools and settings are all inlined into a single document that runs straight from your computer. The proxy tab still needs the hosted folder, because it depends on <code>sw.js</code> and the vendored Scramjet runtime in <code>vendor/scramjet/</code>.</p>
                         <div class="build-figures two">
                             <figure>
                                 <img src="assets/guide/repo-header.png" alt="The Aether repository page on GitHub with the Fork button and the Code menu" loading="lazy">
@@ -7374,8 +7406,8 @@
             };
             tabs.forEach(tab => {
                 const isNt = !tab.url || tab.url === 'NT.html' || (tab.url && tab.url.startsWith('blob:'));
-                if (isNt && tab.frame && tab.frame.frame && tab.frame.frame.contentWindow) {
-                    try { tab.frame.frame.contentWindow.postMessage({ type: 'GHOSTLINK_NT_THEME', theme }, '*'); } catch(e) {}
+                if (isNt && tab.frame && tab.frame.element && tab.frame.element.contentWindow) {
+                    try { tab.frame.element.contentWindow.postMessage({ type: 'GHOSTLINK_NT_THEME', theme }, '*'); } catch(e) {}
                 }
             });
         }
@@ -7751,11 +7783,18 @@
 
         // Paste the deployed worker address here (see "Make your own Aether" → 04).
         // Leave it empty to fall back to the built-in engine until a worker is saved.
-        const DEFAULT_PROXY_WORKER = 'https://small-thunder-b092.imcrabfr.workers.dev';
+        // Scramjet v2 over a Wisp server is the default. Leave this empty to
+        // keep the built-in engine; paste a worker address to use that panel.
+        const DEFAULT_PROXY_WORKER = '';
+
+        // Your own Wisp endpoint (see server/README.md), for example:
+        //   wss://proxy.example.com/wisp/
+        // Leave empty to fall back to the public list.
+        const DEFAULT_WISP_URL = '';
 
         let proxyBrowserInitialized = false;
         let WISP_SERVERS = [];
-        let DEFAULT_WISP = window.SITE_CONFIG?.defaultWisp ?? null;
+        let DEFAULT_WISP = window.SITE_CONFIG?.defaultWisp || DEFAULT_WISP_URL || null;
 
         async function fetchWispServers() {
             try {
@@ -7771,8 +7810,14 @@
             if (!WISP_SERVERS.length) {
                 WISP_SERVERS = [{ name: "Wisp 1", url: "wss://i-ready.math.bostoncareercounselor.com/wisp/" }];
             }
-            if (!DEFAULT_WISP) DEFAULT_WISP = WISP_SERVERS[0].url;
-            if (!localStorage.getItem("proxServer")) {
+            if (DEFAULT_WISP_URL) {
+                DEFAULT_WISP = DEFAULT_WISP_URL;
+                if (!WISP_SERVERS.some((server) => server.url === DEFAULT_WISP_URL)) {
+                    WISP_SERVERS.unshift({ name: "Aether Wisp", url: DEFAULT_WISP_URL });
+                }
+            }
+            if (!DEFAULT_WISP) DEFAULT_WISP = WISP_SERVERS[0]?.url || '';
+            if (!localStorage.getItem("proxServer") && DEFAULT_WISP) {
                 localStorage.setItem("proxServer", DEFAULT_WISP);
             }
         }
@@ -7831,6 +7876,9 @@
             const autoswitch = localStorage.getItem('wispAutoswitch') !== 'false';
             const allServers = getAllWispServers();
 
+            // A self-hosted endpoint is the point of this setup; do not trade it
+            // for a lower-latency public server at startup.
+            if (DEFAULT_WISP_URL) return;
             if (!autoswitch || allServers.length <= 1) {
                 return;
             }
@@ -7856,11 +7904,8 @@
         }
 
 
-        const getBareMux = () => window.BareMux ?? null;
-
         let sharedScramjet = null;
-        let sharedConnection = null;
-        let sharedConnectionReady = false;
+        let sharedTransport = null;
 
         let tabs = [];
         let activeTabId = null;
@@ -7886,68 +7931,62 @@
         };
 
 
+        function getWispUrl() {
+            return localStorage.getItem("proxServer") || DEFAULT_WISP || '';
+        }
+
+        function createTransport(wispUrl) {
+            // The UMD build exposes the transport class as `default`.
+            const Epoxy = window.EpoxyTransport
+                && (window.EpoxyTransport.default || window.EpoxyTransport.EpoxyClient);
+            if (!Epoxy) throw new Error("Epoxy transport did not load. Check vendor/scramjet/epoxy-client.js.");
+            return new Epoxy({ wisp: wispUrl });
+        }
+
         async function getSharedScramjet() {
             if (sharedScramjet) return sharedScramjet;
             await window.aetherProxyEngineReady();
 
-            if (typeof $scramjetLoadController === 'undefined') {
-                throw new Error("Scramjet not loaded. The CDN script may have failed to load.");
+            if (typeof $scramjetController === 'undefined') {
+                throw new Error("Scramjet did not load. Check vendor/scramjet/controller.api.js.");
             }
 
+            const wispUrl = getWispUrl();
+            if (!wispUrl) {
+                throw new Error("No Wisp server is configured. Set DEFAULT_WISP_URL or add a wss:// address in Proxy Settings.");
+            }
+
+            const registration = await navigator.serviceWorker.getRegistration(getBasePath());
+            const worker = navigator.serviceWorker.controller || (registration && registration.active);
+            if (!worker) {
+                throw new Error("The proxy service worker is not active. Reload once it has installed.");
+            }
+
+            sharedTransport = createTransport(wispUrl);
+            await sharedTransport.init();
+
             const basePath = getBasePath();
-            const { ScramjetController } = $scramjetLoadController();
-            
-            sharedScramjet = new ScramjetController({
-                prefix: basePath + "scramjet/",
-                files: {
-                    wasm: new URL("vendor/scramjet.wasm.wasm", location.href).href,
-                    all: new URL("vendor/scramjet.all.js", location.href).href,
-                    sync: new URL("vendor/scramjet.sync.js", location.href).href
+            const { Controller } = $scramjetController;
+            sharedScramjet = new Controller({
+                serviceworker: worker,
+                transport: sharedTransport,
+                config: {
+                    prefix: basePath + "__sj/",
+                    scramjetPath: basePath + "vendor/scramjet/scramjet.js",
+                    injectPath: basePath + "vendor/scramjet/controller.inject.js",
+                    wasmPath: basePath + "vendor/scramjet/scramjet.wasm"
                 }
             });
-            
-            try {
-                await sharedScramjet.init();
-            } catch (err) {
-                if (err.message && err.message.includes('IDBDatabase') || err.message && err.message.includes('object stores')) {
-                    console.warn('Scramjet IndexedDB error, clearing cache and retrying...');
-                    
-                    try {
-                        const dbNames = ['scramjet-data', 'scrambase', 'ScramjetData'];
-                        for (const dbName of dbNames) {
-                            const req = indexedDB.deleteDatabase(dbName);
-                            req.onsuccess = () => console.log(`Cleared IndexedDB: ${dbName}`);
-                            req.onerror = () => console.warn(`Failed to clear IndexedDB: ${dbName}`);
-                        }
-                    } catch (clearErr) {
-                        console.warn('Failed to clear IndexedDB:', clearErr);
-                    }
-                    
-                    sharedScramjet = null;
-                    return getSharedScramjet();
-                }
-                throw err;
-            }
-            
+            await sharedScramjet.wait();
             return sharedScramjet;
         }
 
-        async function getSharedConnection() {
-            if (sharedConnectionReady) return sharedConnection;
-            await window.aetherProxyEngineReady();
-
-            const wispUrl = localStorage.getItem("proxServer") ?? DEFAULT_WISP;
-            
-            const BM = getBareMux();
-            if (!BM) throw new Error("BareMux not loaded yet. The bare-mux module import may have failed.");
-
-            sharedConnection = new BM.BareMuxConnection(getBasePath() + "bareworker.js");
-            await sharedConnection.setTransport(
-                new URL("vendor/epoxy-transport.mjs", location.href).href,
-                [{ wisp: wispUrl }]
-            );
-            sharedConnectionReady = true;
-            return sharedConnection;
+        async function setSharedWisp(wispUrl) {
+            if (!sharedScramjet) return;
+            const transport = createTransport(wispUrl);
+            await transport.init();
+            sharedScramjet.setTransport(transport);
+            sharedTransport = transport;
         }
 
         async function initializeBrowser() {
@@ -8001,7 +8040,7 @@
                 tab.historyIndex--;
                 const target = tab.historyStack[tab.historyIndex];
                 if (target === 'newtab') {
-                    tab.frame.frame.src = window.__ntBlobURL;
+                    tab.frame.element.src = window.__ntBlobURL;
                     tab.title = "New Tab";
                     tab.url = "";
                     tab.favicon = null;
@@ -8019,7 +8058,7 @@
                 tab.historyIndex++;
                 const target = tab.historyStack[tab.historyIndex];
                 if (target === 'newtab') {
-                    tab.frame.frame.src = window.__ntBlobURL;
+                    tab.frame.element.src = window.__ntBlobURL;
                     tab.title = "New Tab";
                     tab.url = "";
                     tab.favicon = null;
@@ -8072,12 +8111,11 @@
         }
         function createTab(makeActive = true) {
             if (!canAddTab()) return;
-            const frame = sharedScramjet.createFrame();
             const tab = {
                 id: nextTabId++,
                 title: "New Tab",
                 url: "NT.html",
-                frame,
+                frame: null,
                 loading: false,
                 favicon: null,
                 skipTimeout: null,
@@ -8087,15 +8125,16 @@
                 _navigating: false  
             };
 
-            frame.frame.src = window.__ntBlobURL;
-
-            frame.addEventListener("urlchange", (e) => {
-                tab.url = e.url;
-                if (window.__glAch && e.url) window.__glAch.onProxyUrl(e.url);
+            const cachePlugin = new $scramjetUtils.HttpCachePlugin();
+            const urlWatcher = new $scramjetUtils.UrlWatcherPlugin((nextUrl) => {
+                const next = typeof nextUrl === 'string' ? nextUrl : (nextUrl && nextUrl.href);
+                if (!next) return;
+                tab.url = next;
+                if (window.__glAch && next) window.__glAch.onProxyUrl(next);
 
                 if (!tab._navigating) {
                     tab.historyStack = tab.historyStack.slice(0, tab.historyIndex + 1);
-                    tab.historyStack.push(e.url);
+                    tab.historyStack.push(next);
                     tab.historyIndex = tab.historyStack.length - 1;
                 }
 
@@ -8107,7 +8146,7 @@
                 }
 
                 try {
-                    const urlObj = new URL(e.url);
+                    const urlObj = new URL(next);
                     tab.title = urlObj.hostname;
                     tab.favicon = `https://www.google.com/s2/favicons?domain=${urlObj.hostname}&sz=32`;
                 } catch {
@@ -8138,7 +8177,11 @@
                 }, 2000);
             });
 
-            frame.frame.addEventListener('load', () => {
+            const frame = sharedScramjet.createFrame(null, { plugins: [cachePlugin, urlWatcher] });
+            tab.frame = frame;
+            frame.element.src = window.__ntBlobURL;
+
+            frame.element.addEventListener('load', () => {
                 tab.loading = false;
                 clearTimeout(tab.skipTimeout);
                 clearTimeout(tab.loadFallbackTimeout);
@@ -8148,7 +8191,7 @@
                 }
 
                 try {
-                    const cw = frame.frame.contentWindow;
+                    const cw = frame.element.contentWindow;
                     if (cw && cw.open !== cw.__glPatched) {
                         const _origOpen = cw.open.bind(cw);
                         cw.open = function(url, target, features) {
@@ -8163,14 +8206,14 @@
                 } catch(e) { /* cross-origin frame, scramjet handles it */ }
 
                 try {
-                    const title = frame.frame.contentWindow.document.title;
+                    const title = frame.element.contentWindow.document.title;
                     if (title) {
                         tab.title = title;
                         if (title === 'Aether' && window.__glAch) window.__glAch.onRussianDolls();
                     }
                 } catch { }
 
-                const href = frame.frame.contentWindow?.location?.href || '';
+                const href = frame.element.contentWindow?.location?.href || '';
                 if (href === window.__ntBlobURL || href.includes('NT.html')) {
                     tab.title = "New Tab";
                     tab.url = "";
@@ -8223,8 +8266,8 @@
             });
 
             tabs.push(tab);
-            frame.frame.setAttribute('referrerpolicy', 'no-referrer');
-            document.getElementById("iframe-container").appendChild(frame.frame);
+            frame.element.setAttribute('referrerpolicy', 'no-referrer');
+            document.getElementById("iframe-container").appendChild(frame.element);
             if (makeActive) switchTab(tab.id);
             return tab;
         }
@@ -8234,7 +8277,7 @@
             if (!loader) return;
 
             loader.style.display = show ? "flex" : "none";
-            getActiveTab()?.frame.frame.classList.toggle('loading', show);
+            getActiveTab()?.frame.element.classList.toggle('loading', show);
 
             if (show) {
                 document.getElementById("loading-title").textContent = "Connecting";
@@ -8247,7 +8290,7 @@
             activeTabId = tabId;
             const tab = getActiveTab();
 
-            tabs.forEach(t => t.frame.frame.classList.toggle("hidden", t.id !== tabId));
+            tabs.forEach(t => t.frame.element.classList.toggle("hidden", t.id !== tabId));
 
             if (tab) {
                 showIframeLoading(tab.loading, tab.url);
@@ -8272,8 +8315,8 @@
             clearTimeout(tab.loadFallbackTimeout);
             
             if (tab.frame?.frame) {
-                tab.frame.frame.src = 'about:blank';
-                tab.frame.frame.remove();
+                tab.frame.element.src = 'about:blank';
+                tab.frame.element.remove();
             }
             
             tabs.splice(idx, 1);
@@ -8430,7 +8473,7 @@
             const newState = !cur;
             localStorage.setItem('wispAutoswitch', newState);
             document.getElementById('autoswitch-toggle-main')?.classList.toggle('active', newState);
-            navigator.serviceWorker.controller?.postMessage({ type: 'config', autoswitch: newState });
+            
             proxyNotify('success', 'Settings Saved', `Autoswitch ${newState ? 'Enabled' : 'Disabled'}`);
         }
 
@@ -8449,8 +8492,8 @@
             if (typeof tabs === 'undefined') return;
             tabs.forEach(tab => {
                 const isNt = !tab.url || tab.url === 'NT.html' || (tab.url && tab.url.startsWith('blob:')) || tab.url === '';
-                if (isNt && tab.frame && tab.frame.frame && tab.frame.frame.contentWindow) {
-                    try { tab.frame.frame.contentWindow.postMessage({ type: 'GHOSTLINK_REFRESH_SHORTCUTS' }, '*'); } catch(e) {}
+                if (isNt && tab.frame && tab.frame.element && tab.frame.element.contentWindow) {
+                    try { tab.frame.element.contentWindow.postMessage({ type: 'GHOSTLINK_REFRESH_SHORTCUTS' }, '*'); } catch(e) {}
                 }
             });
         }
@@ -8689,7 +8732,7 @@
                 localStorage.setItem('wispAutoswitch', newState);
                 document.getElementById('autoswitch-toggle')?.classList.toggle('active', newState);
                 document.getElementById('autoswitch-toggle-main')?.classList.toggle('active', newState);
-                navigator.serviceWorker.controller?.postMessage({ type: 'config', autoswitch: newState });
+                
                 proxyNotify('success', 'Settings Saved', `Autoswitch ${newState ? 'Enabled' : 'Disabled'}`);
             };
             list.appendChild(toggleContainer);
@@ -8800,19 +8843,12 @@
             const oldUrl = localStorage.getItem('proxServer');
             localStorage.setItem('proxServer', url);
 
-            // Actually update the live BareMux transport so the proxy uses the new server immediately
+            // Swap the live Epoxy transport so the proxy uses the new server immediately.
             try {
-                if (sharedConnection) {
-                    await sharedConnection.setTransport(
-                        new URL("vendor/epoxy-transport.mjs", location.href).href,
-                        [{ wisp: url }]
-                    );
-                }
+                await setSharedWisp(url);
             } catch (e) {
-                console.warn("Failed to update BareMux transport:", e);
+                console.warn("Failed to update the proxy transport:", e);
             }
-
-            navigator.serviceWorker.controller?.postMessage({ type: 'config', wispurl: url });
 
             if (oldUrl !== url) {
                 const serverName = [...WISP_SERVERS, ...getStoredWisps()].find(s => s.url === url)?.name ?? 'Custom Server';
@@ -8975,7 +9011,7 @@
 
         function toggleDevTools() {
             const tab = getActiveTab();
-            const win = tab?.frame.frame.contentWindow;
+            const win = tab?.frame.element.contentWindow;
             if (!win) return;
 
             if (win.eruda) {
@@ -9385,6 +9421,81 @@
             }
         }
 
+        const SPONSOR_PASS_KEY = 'aetherSponsorPass';
+        const SPONSOR_MIN_MS = 2000;
+        const SPONSOR_CAP_MS = 8000;
+        const SPONSOR_PASS_MS = 30 * 60 * 1000;
+
+        function sponsorPassValid() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(SPONSOR_PASS_KEY) || 'null');
+                return Boolean(saved && typeof saved.expires === 'number' && saved.expires > Date.now());
+            } catch (error) {
+                return false;
+            }
+        }
+
+        function grantSponsorPass() {
+            try {
+                localStorage.setItem(SPONSOR_PASS_KEY, JSON.stringify({ expires: Date.now() + SPONSOR_PASS_MS }));
+            } catch (error) { /* private mode can refuse storage */ }
+        }
+
+        function showSponsorGate(root) {
+            return new Promise((resolve) => {
+                const adUrl = getBasePath() + 'ad-gate.html';
+                root.innerHTML =
+                    '<div class="sponsor-gate">' +
+                        '<div class="sponsor-gate-card">' +
+                            '<div class="sponsor-gate-brand">◈ AETHER <span>SPONSOR BREAK</span></div>' +
+                            '<div class="sponsor-gate-label">Advertisement</div>' +
+                            '<div class="sponsor-gate-ad"><iframe id="sponsor-ad" src="' + adUrl + '" title="Advertisement" scrolling="no"></iframe></div>' +
+                            '<div class="sponsor-gate-progress"><span id="sponsor-bar"></span></div>' +
+                            '<p class="sponsor-gate-wait" id="sponsor-wait">Loading ad…</p>' +
+                            '<button type="button" id="sponsor-go" disabled>Continue to the proxy</button>' +
+                            '<p class="sponsor-gate-note">A short break keeps the proxy free. After this you browse without ads for 30 minutes.</p>' +
+                        '</div>' +
+                    '</div>';
+
+                const frame = document.getElementById('sponsor-ad');
+                const button = document.getElementById('sponsor-go');
+                const bar = document.getElementById('sponsor-bar');
+                const wait = document.getElementById('sponsor-wait');
+                const startedAt = performance.now();
+                let adReady = false;
+                let finished = false;
+
+                frame.addEventListener('load', () => { adReady = true; });
+                setTimeout(() => { adReady = true; }, SPONSOR_CAP_MS);
+
+                const timer = setInterval(() => {
+                    const elapsed = performance.now() - startedAt;
+                    bar.style.width = Math.min(100, (elapsed / SPONSOR_MIN_MS) * 100).toFixed(1) + '%';
+                    if (elapsed >= SPONSOR_MIN_MS && adReady) { finish(); return; }
+                    if (elapsed < SPONSOR_MIN_MS) {
+                        const left = Math.ceil((SPONSOR_MIN_MS - elapsed) / 1000);
+                        wait.textContent = adReady ? 'Continue in ' + left + 's…' : 'Loading ad…';
+                    } else {
+                        wait.textContent = 'Waiting for the ad to finish loading…';
+                    }
+                }, 80);
+
+                function finish() {
+                    if (finished) return;
+                    finished = true;
+                    clearInterval(timer);
+                    grantSponsorPass();
+                    bar.style.width = '100%';
+                    wait.textContent = 'Break over. Loading the proxy…';
+                    button.disabled = false;
+                    button.classList.add('ready');
+                    setTimeout(resolve, 350);
+                }
+
+                button.addEventListener('click', finish);
+            });
+        }
+
         async function proxyInit() {
             const root = document.getElementById('proxy-app');
             const workerUrl = getProxyWorkerUrl();
@@ -9392,12 +9503,19 @@
                 renderWorkerBrowser(workerUrl);
                 return;
             }
+
+            // Scramjet has no server in this repository, so the sponsor break is
+            // a client-side gate. A pass in localStorage buys 30 minutes.
+            if (!sponsorPassValid()) {
+                await showSponsorGate(root);
+            }
+
             const _piSteps = [
                 { id: 'pi-s1', label: 'Fetching server list' },
                 { id: 'pi-s2', label: 'Selecting fastest server' },
-                { id: 'pi-s3', label: 'Loading proxy engine' },
-                { id: 'pi-s4', label: 'Opening transport' },
-                { id: 'pi-s5', label: 'Registering service worker' },
+                { id: 'pi-s3', label: 'Registering service worker' },
+                { id: 'pi-s4', label: 'Loading proxy engine' },
+                { id: 'pi-s5', label: 'Preparing tabs' },
             ];
             root.innerHTML = `
                 <div id="proxy-init-screen" style="
@@ -9521,7 +9639,7 @@
                             <span style="color:var(--text-primary);font-size:0.78rem;font-weight:bold;">Missing files</span>
                             <p style="color:var(--text-dim);font-size:0.76rem;line-height:1.6;margin-top:2px;">
                                 <code style="background:rgba(255,255,255,0.07);padding:1px 4px;border-radius:3px;">sw.js</code> and
-                                <code style="background:rgba(255,255,255,0.07);padding:1px 4px;border-radius:3px;">bareworker.js</code>
+                                <code style="background:rgba(255,255,255,0.07);padding:1px 4px;border-radius:3px;">vendor/scramjet/</code>
                                 must be in the root of the site.
                                 Get them from the <a href="https://github.com/immcrab/urban-octo-winner" target="_blank" rel="noopener"
                                 style="color:var(--accent);text-decoration:underline;">Aether GitHub</a> or contact the site owner.
@@ -9566,7 +9684,7 @@
                                     </div>
                                     <p style="color:var(--text-dim);font-size:0.78rem;line-height:1.7;">
                                         Make sure <code style="background:rgba(255,255,255,0.07);padding:1px 5px;border-radius:3px;">sw.js</code>
-                                        and <code style="background:rgba(255,255,255,0.07);padding:1px 5px;border-radius:3px;">bareworker.js</code>
+                                        and <code style="background:rgba(255,255,255,0.07);padding:1px 5px;border-radius:3px;">vendor/scramjet/</code>
                                         are in the root of your site. Download them from the
                                         <a href="https://github.com/immcrab/urban-octo-winner" target="_blank" rel="noopener"
                                             style="color:var(--accent);text-decoration:underline;text-shadow:0 0 6px var(--accent-glow);">
@@ -9609,59 +9727,35 @@
                 _piMark('pi-s2', 'done');
 
                 _piMark('pi-s3', 'active');
-                await getSharedScramjet();
+                if (!('serviceWorker' in navigator)) {
+                    throw new Error('This browser does not support service workers, so the proxy cannot start.');
+                }
+                const registration = await navigator.serviceWorker.register(getBasePath() + 'sw.js', { scope: getBasePath() });
+                try { await registration.update(); } catch (error) { /* offline: keep the installed worker */ }
+                await navigator.serviceWorker.ready;
+                // A visitor upgrading from the v1 worker can still be controlled by
+                // it at this point. Wait for the new worker to claim the page, or
+                // give up after a few seconds and let the active one answer.
+                if (registration.active && navigator.serviceWorker.controller !== registration.active) {
+                    await new Promise((resolve) => {
+                        const finish = () => {
+                            navigator.serviceWorker.removeEventListener('controllerchange', finish);
+                            resolve();
+                        };
+                        navigator.serviceWorker.addEventListener('controllerchange', finish);
+                        setTimeout(finish, 3000);
+                    });
+                }
                 _piMark('pi-s3', 'done');
 
                 _piMark('pi-s4', 'active');
-                await getSharedConnection();
+                await getSharedScramjet();
                 _piMark('pi-s4', 'done');
 
-                if ('serviceWorker' in navigator) {
-                    _piMark('pi-s5', 'active');
-                    const reg = await navigator.serviceWorker.register(getBasePath() + 'sw.js', { scope: getBasePath() });
-                    
-                    await navigator.serviceWorker.ready;
-                    
-                    const wispUrl = localStorage.getItem("proxServer") ?? DEFAULT_WISP;
-                    const allServers = getAllWispServers();
-                    const autoswitch = localStorage.getItem('wispAutoswitch') !== 'false';
-                    
-                    const swConfig = {
-                        type: "config",
-                        wispurl: wispUrl,
-                        servers: allServers,
-                        autoswitch: autoswitch
-                    };
-
-                    const sendConfig = async () => {
-                        const sw = reg.active || navigator.serviceWorker.controller;
-                        if (sw) {
-                            console.log("Sending config to SW:", swConfig);
-                            sw.postMessage(swConfig);
-                        }
-                    };
-                    sendConfig();
-                    setTimeout(sendConfig, 500);
-                    setTimeout(sendConfig, 1500);
-
-                    navigator.serviceWorker.addEventListener('message', (event) => {
-                        const { type, url, name, message } = event.data;
-                        if (type === 'wispChanged') {
-                            console.log("SW reported Wisp Change:", event.data);
-                            localStorage.setItem("proxServer", url);
-                            proxyNotify('info', 'Autoswitched Proxy', `Now using ${name} because the previous server was slow or offline.`);
-                        } else if (type === 'wispError') {
-                            console.error("SW reported Wisp Error:", event.data);
-                            proxyNotify('error', 'Proxy Error', message);
-                        }
-                    });
-
-                    reg.update();
-                    _piMark('pi-s5', 'done');
-                }
-
+                _piMark('pi-s5', 'active');
                 clearTimeout(_slowTimer);
                 await initializeBrowser();
+                _piMark('pi-s5', 'done');
             } catch (err) {
                 console.error("Proxy initialization error:", err);
                 _showProxyError(err);

@@ -1,0 +1,21 @@
+[Unit]
+Description=Specter Wisp proxy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=wisp
+Group=wisp
+WorkingDirectory=/opt/wisp
+ExecStart=/opt/wisp/.venv/bin/python3 -m wisp.server --host 127.0.0.1 --port 8080
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/wisp
+
+[Install]
+WantedBy=multi-user.target

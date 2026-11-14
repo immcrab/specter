@@ -1,0 +1,47 @@
+# /etc/nginx/sites-available/specter-wisp
+#
+# Serves the static site from /var/www/specter and forwards /wisp/ to
+# wisp-server-python on 127.0.0.1:8080. Certbot can manage the certificate.
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name proxy.example.com;
+
+    root /var/www/specter;
+    index index.html;
+
+    # Certbot writes these two lines; adjust to your certificate paths.
+    ssl_certificate     /etc/letsencrypt/live/proxy.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/proxy.example.com/privkey.pem;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    location /wisp/ {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_read_timeout 86400s;
+        proxy_send_timeout 86400s;
+        proxy_buffering off;
+    }
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name proxy.example.com;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}

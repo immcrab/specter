@@ -14,9 +14,10 @@
 </head>
 <body>
     <!--
-        The sponsor slot shown by the Cloudflare Worker before a proxied page.
-        Keeping it on this domain means the ad network sees the site's own
-        referrer. Swap the snippet below for another unit or network.
+        The sponsor slot shown by the client-side gate before the proxy starts,
+        and by the optional Cloudflare Worker before a proxied page. Keeping it
+        on this domain means the ad network sees the site's own referrer. Swap
+        the snippet below for another unit or network.
     -->
     <div id="gate-ad">
         <script>atOptions = {'key':'ad88936b92810709cc93375d38a05f02','format':'iframe','height':250,'width':300,'params':{}};</script>

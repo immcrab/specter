@@ -1,3 +1,13 @@
+/**
+ * Specter proxy service worker — Scramjet v2
+ * ==========================================
+ *
+ * Scramjet does the rewriting in the page. This worker is the controller side:
+ * `controller.sw.js` keeps one controller reference per tab and forwards only
+ * requests under that tab's prefix. Everything else on the site (pages, covers,
+ * game documents, ads) is left on the browser's normal network path.
+ */
+
 const ADBLOCK_PATTERNS = [
     "googlesyndication.com",
     "googleadservices.com",
@@ -31,101 +41,33 @@ const ADBLOCK_PATTERNS = [
     "youtube.com/get_midroll",
 ];
 
-function isAdBlocked(url) {
-    const urlStr = url.toString();
-    return ADBLOCK_PATTERNS.some(p => urlStr.includes(p));
+/**
+ * Scramjet requests carry the real address percent-encoded in the path, so the
+ * plain hostname patterns only match after one decode.
+ */
+function isAdBlocked(rawUrl) {
+    let url = String(rawUrl || "");
+    try { url = decodeURIComponent(url); } catch { /* keep the encoded form */ }
+    return ADBLOCK_PATTERNS.some((pattern) => url.includes(pattern));
 }
 
 const swPath = self.location.pathname;
-const basePath = swPath.substring(0, swPath.lastIndexOf('/') + 1);
-self.basePath = basePath;
+const basePath = swPath.substring(0, swPath.lastIndexOf("/") + 1);
 
-self.$scramjet = {
-    files: {
-        wasm: new URL("vendor/scramjet.wasm.wasm", self.location.href).href,
-        sync: new URL("vendor/scramjet.sync.js", self.location.href).href,
-    }
-};
+// Defines `$scramjetController` with `shouldRoute(event)` and `route(event)`.
+importScripts(basePath + "vendor/scramjet/controller.sw.js");
 
-// Runtime ships with this repo (vendor/), so no CDN is required.
-importScripts("vendor/scramjet.all.js");
-importScripts("vendor/bare-mux.js");
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
-const { ScramjetServiceWorker } = $scramjetLoadWorker();
-const scramjet = new ScramjetServiceWorker({
-    prefix: basePath + "scramjet/"
-});
-
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
-
-let wispConfig = { wispurl: null, servers: [], autoswitch: true };
-
-async function pingServer(url) {
-    return new Promise(resolve => {
-        const start = Date.now();
-        try {
-            const ws = new WebSocket(url);
-            const t = setTimeout(() => { try { ws.close(); } catch {} resolve({ url, success: false, latency: null }); }, 3000);
-            ws.onopen = () => { clearTimeout(t); try { ws.close(); } catch {} resolve({ url, success: true, latency: Date.now() - start }); };
-            ws.onerror = () => { clearTimeout(t); resolve({ url, success: false, latency: null }); };
-        } catch { resolve({ url, success: false, latency: null }); }
-    });
-}
-
-function notifyClients(msg) {
-    self.clients.matchAll().then(clients => clients.forEach(c => c.postMessage(msg)));
-}
-
-async function proactiveCheck() {
-    if (!wispConfig.autoswitch || !wispConfig.servers?.length) return;
-    const results = await Promise.all(wispConfig.servers.map(s => pingServer(s.url)));
-    const currentOk = results.find(r => r.url === wispConfig.wispurl)?.success;
-    if (!currentOk) {
-        const best = results.filter(r => r.success).sort((a,b) => a.latency - b.latency)[0];
-        if (best) {
-            wispConfig.wispurl = best.url;
-            notifyClients({ type: 'wispChanged', url: best.url, name: wispConfig.servers.find(s => s.url === best.url)?.name || 'Server', latency: best.latency });
-        }
-    }
-}
-
-self.addEventListener("message", ({ data }) => {
-    if (data.type === "config") {
-        if (data.wispurl) wispConfig.wispurl = data.wispurl;
-        if (data.servers?.length) { wispConfig.servers = data.servers; if (wispConfig.autoswitch) setTimeout(proactiveCheck, 500); }
-        if (typeof data.autoswitch !== 'undefined') wispConfig.autoswitch = data.autoswitch;
-    } else if (data.type === "ping") {
-        pingServer(wispConfig.wispurl).then(result => notifyClients({ type: 'pingResult', ...result }));
-    }
-});
-
-// THE CORRECT PATTERN: scramjet.fetch(event) handles everything internally.
-// BareMux transport is set on the client side — the SW does not manage connections.
-//
-// Only URLs under the proxy prefix belong to the engine. Everything else — the
-// site's own pages, covers and game documents — is left to the browser's native
-// network path instead of being routed through a JS handler first, and the
-// config is loaded once instead of on every intercepted request.
-let configPromise = null;
-function ensureConfig() {
-    if (!configPromise) {
-        configPromise = scramjet.loadConfig().catch(err => { configPromise = null; throw err; });
-    }
-    return configPromise;
-}
-
-const proxyPrefix = new URL(basePath + "scramjet/", self.location.href).href;
-
-self.addEventListener("fetch", event => {
+self.addEventListener("fetch", (event) => {
     if (isAdBlocked(event.request.url)) {
         event.respondWith(new Response(null, { status: 204 }));
         return;
     }
-    if (!event.request.url.startsWith(proxyPrefix)) return;
-    event.respondWith((async () => {
-        await ensureConfig();
-        if (scramjet.route(event)) return scramjet.fetch(event);
-        return fetch(event.request);
-    })());
+
+    if (typeof $scramjetController === "undefined") return;
+    if (!$scramjetController.shouldRoute(event)) return;
+
+    event.respondWith($scramjetController.route(event));
 });

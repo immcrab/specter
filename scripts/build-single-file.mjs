@@ -15,8 +15,8 @@
  *
  * Every relative fetch() in the page is answered from the embedded copies by a
  * tiny runtime shim, so the file works from file:// with no server. The proxy
- * browser is the one exception: it needs sw.js + bareworker.js, which a single
- * document cannot register, so that screen explains the limitation instead.
+ * browser is the one exception: it needs sw.js + the vendored Scramjet runtime,
+ * which a single document cannot register, so that screen explains the limitation instead.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -163,7 +163,7 @@ const runtime = String.raw`(function () {
     var NOTICES = {
         proxy: {
             title: 'The proxy browser needs the full site',
-            body: 'The private browser runs on a service worker (sw.js) and a bare worker (bareworker.js). A downloaded HTML file cannot register those helpers, so this screen is switched off here. Games, AI, tools, settings and the rest of the launcher all work from this file.'
+            body: 'The private browser runs on a service worker (sw.js) and the vendored Scramjet runtime in vendor/scramjet/. A downloaded HTML file cannot register those helpers, so this screen is switched off here. Games, AI, tools, settings and the rest of the launcher all work from this file.'
         },
         lucide: {
             title: 'Lucide ships with the hosted site',
